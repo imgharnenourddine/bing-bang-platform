@@ -21,6 +21,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = ParticipantController.class)
 @Import(SecurityConfig.class)
 class ParticipantControllerTest {
+    @org.springframework.boot.test.mock.mockito.MockBean ma.enset.bigbang.participant.ParticipantRepository participantRepository;
+    @org.junit.jupiter.api.BeforeEach void validParticipants(){org.mockito.Mockito.when(participantRepository.existsById(org.mockito.ArgumentMatchers.any())).thenReturn(true);}
+
     @Autowired MockMvc mvc;
     @MockBean ParticipantService participants;
     @MockBean AdministratorRepository administrators;

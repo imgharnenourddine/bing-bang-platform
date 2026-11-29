@@ -5,6 +5,7 @@ import java.util.UUID;
 /** Explicit DTOs: never put persistence entities or premature quiz answers in events. */
 public sealed interface RealtimePayload {
     record EventState(String state) implements RealtimePayload { }
+    record ParticipantsReset(long remaining) implements RealtimePayload { }
     record ParticipantRegistered(UUID id, int participantNumber, String firstName, String lastName) implements RealtimePayload { }
     record DrawState(UUID drawId, Integer participantNumber) implements RealtimePayload { }
     record DrawUpdate(UUID drawId, int cycleNumber, String status, Integer participantNumber) implements RealtimePayload { }

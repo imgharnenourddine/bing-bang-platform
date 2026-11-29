@@ -1,15 +1,15 @@
 # Quiz results and administrator leaderboard
 
-Results are available only after the quiz reaches `FINISHED`; earlier requests receive HTTP 409 `QUIZ_RESULTS_NOT_AVAILABLE`. No results are cached in memory. The existing question feedback endpoint continues to provide each participant's own correction after closure.
+The ADMIN-only leaderboard is available from quiz start and shows live scores; personal participant results remain available only after `FINISHED`. A draft leaderboard request returns HTTP 409 `QUIZ_NOT_STARTED`. No results are cached in memory. The existing question feedback endpoint continues to provide each participant's own correction after closure.
 
 The MVP population contains participants registered at or before the quiz opening timestamp, including those with no answer, and also later registrants with at least one accepted answer in this quiz. F06.4 accepts late answers, so excluding their authors would contradict that contract. Later registrations without an accepted answer receive 404 `QUIZ_PARTICIPANT_NOT_ELIGIBLE` and do not change the completed leaderboard. Registration timestamps and quiz answers must remain immutable for stable results.
 
 ## API and confidentiality
 
-- `GET /api/admin/quiz/leaderboard` requires `ROLE_ADMIN` and returns quiz identity, finished time, question count, maximum score, eligible count, answered count, highest score, mean score, number tied for first, and entries with participant public number, name, score, answer counts and rank. Example entry: `{"rank":1,"participantNumber":42,"firstName":"Example","lastName":"Name","totalScore":100,"answeredQuestions":1,"correctAnswers":1,"incorrectAnswers":0,"unansweredQuestions":0}`.
+- `GET /api/admin/quiz/leaderboard` requires `ROLE_ADMIN` and returns quiz identity, status, optional finished time, question count, maximum score, eligible count, answered count, highest score, mean score, number tied for first, and entries with participant public number, name, score, answer counts and rank. Example entry: `{"rank":1,"participantNumber":42,"firstName":"Example","lastName":"Name","totalScore":100,"answeredQuestions":1,"correctAnswers":1,"incorrectAnswers":0,"unansweredQuestions":0}`.
 - `GET /api/quiz/me/results` requires `ROLE_PARTICIPANT`. The participant UUID comes only from the authenticated session. Example: `{"quizId":"<uuid>","title":"Quiz","status":"FINISHED","totalQuestions":2,"answeredQuestions":1,"correctAnswers":1,"incorrectAnswers":0,"unansweredQuestions":1,"totalScore":100,"maximumScore":200,"accuracyPercentage":50.0,"finishedAt":"<instant>"}`. No personal rank, other participant, winner, distribution or leaderboard is returned. Ineligible participants receive 404.
 
-Scores sum stored `awarded_points`, never recalculate historical awards. Maximum score is the sum of question points; counts use accepted answers and the stored option correctness. Unanswered contributes zero. Accuracy is correct answers divided by **all questions**, including unanswered questions, multiplied by 100 and rounded half up to one decimal; a zero-question quiz returns 0.0 defensively. Aggregate sums use 64-bit values.
+Live leaderboard totals, answer counts, scores and ranking include only questions whose closure has been committed. Answers to the active question become visible together when its timer expires and the question closes; pausing keeps them hidden. A late registrant whose only answer is to the active question enters the leaderboard after closure. The final leaderboard and personal result use all quiz questions. Archived interrupted attempts retain their original snapshot semantics. Scores sum stored `awarded_points`, never recalculate historical awards. Maximum score is the sum of question points; counts use accepted answers and the stored option correctness. Unanswered contributes zero. Accuracy is correct answers divided by **all questions**, including unanswered questions, multiplied by 100 and rounded half up to one decimal; a zero-question quiz returns 0.0 defensively. Aggregate sums use 64-bit values.
 
 The administrator list sorts score descending and public number ascending for deterministic presentation. Competition ranks depend on score only: `1, 2, 2, 4`. All participants with rank 1 share first place; no prize is allocated automatically. Summary average is rounded half up to one decimal. Empty populations have zero highest score and no winners.
 
@@ -25,3 +25,7 @@ Run `cd backend && ./mvnw clean verify`. `PostgresQuizResultsTest` requires `F06
 
 
 F06.6 sends a non-sensitive FINISHED event; clients fetch personal results or the protected administrator leaderboard through REST.
+
+The administrator leaderboard subscribes to admin answer-count invalidations and quiz lifecycle events, debounces refreshes, and reconciles through REST after reconnect and periodically. Scores for the active question remain hidden until closure; no rank or answer correctness is sent to participant topics. Archived attempts remain final snapshots.
+
+Quiz Management can export the selected current or archived leaderboard as UTF-8 CSV. The export uses the complete loaded ranking, independently of search and pagination, and includes participant names, scores and answer counts. Formula-like text is escaped for spreadsheet safety. Treat the downloaded file as personal data.

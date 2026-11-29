@@ -27,6 +27,6 @@ export function PrizeWheelPage() {
   {!loading&&phase==='idle'&&status?.activeDraw&&!status.eligiblePrizes.length&&<p className="wheel-message">No available prizes. Prize management is coming soon.</p>}
   {connection!=='connected'&&<p className="wheel-message" role="status">Live updates unavailable. Reconnecting…</p>}
   {error&&<p className="wheel-message wheel-error" role="alert">{error} {(phase==='recovery'||!status)&&<button onClick={retry}>Retry verification</button>}</p>}
-  <dialog ref={dialog} className="wheel-result" onCancel={event=>{event.preventDefault();dialog.current?.close();dismiss();}}><Gift aria-hidden="true"/><h2>Congratulations!</h2><p>{award?.prizeName}</p><button onClick={()=>{dialog.current?.close();dismiss();}}>Continue</button></dialog>
+  <dialog ref={dialog} className="wheel-result" aria-labelledby="wheel-result-title" onCancel={event=>{event.preventDefault();dialog.current?.close();dismiss();}}><div className="wheel-result-icon"><Gift aria-hidden="true"/></div><p className="wheel-result-kicker">Prize awarded</p><h2 id="wheel-result-title">Congratulations!</h2><p className="wheel-result-prize">{award?.prizeName}</p><p className="wheel-result-caption">The prize has been assigned to the selected participant.</p><button onClick={()=>{dialog.current?.close();dismiss();}}>Continue <span aria-hidden="true">→</span></button></dialog>
  </main></AdminLayout>;
 }

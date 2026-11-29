@@ -15,6 +15,8 @@ public class QuizSession {
     @Column(name = "question_opened_at") private Instant questionOpenedAt;
     @Column(name = "question_deadline") private Instant questionDeadline;
     @Column(name = "question_closed_at") private Instant questionClosedAt;
+    @Column(name = "paused_at") private Instant pausedAt;
+    @Column(name = "archived_at") private Instant archivedAt;
     @Column(name = "opened_at") private Instant openedAt;
     @Column(name = "completed_at") private Instant completedAt;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
@@ -35,6 +37,11 @@ public class QuizSession {
     void openQuestion(QuizQuestion question, Instant now) { currentQuestion=question; questionOpenedAt=now; questionDeadline=now.plusSeconds(question.getDurationSeconds()); questionClosedAt=null; status=QuizStatus.QUESTION_ACTIVE; touch(now); }
     void closeQuestion(Instant now) { questionClosedAt=now.isAfter(questionDeadline)?questionDeadline:now; status=QuizStatus.QUESTION_CLOSED; touch(now); }
     void finish(Instant now) { status=QuizStatus.FINISHED; completedAt=now; touch(now); }
+    void pause(Instant now) { pausedAt=now; touch(now); }
+    void resume(Instant now) { questionDeadline=now.plus(java.time.Duration.between(pausedAt, questionDeadline)); pausedAt=null; touch(now); }
+    void archive(Instant now) { archivedAt=now; touch(now); }
+    public Instant getPausedAt() { return pausedAt; }
+    public Instant getArchivedAt() { return archivedAt; }
     public Instant getQuestionClosedAt() { return questionClosedAt; }
     public UUID getId() { return id; }
     public String getTitle() { return title; }

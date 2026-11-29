@@ -14,6 +14,7 @@ export async function fetchAllParticipants():Promise<ParticipantIdentity[]> {
  }
  return [...participants.values()].sort((a,b)=>a.participantNumber-b.participantNumber);
 }
+export async function resetParticipants(expectedCount:number,confirmation:string):Promise<void>{await api.post('/admin/participants/reset',{expectedCount,confirmation});}
 export async function fetchParticipantTotal():Promise<number>{return (await api.get<{count:number}>('/admin/participants/count')).data.count;}
 export function filterParticipants(people:ParticipantIdentity[],query:string):ParticipantIdentity[]{const q=query.trim().toLocaleLowerCase().replace(/^#/,'');if(!q)return people;return people.filter(p=>(String(p.participantNumber).includes(q)||formatNumber(p.participantNumber).slice(1).includes(q))||`${p.firstName} ${p.lastName}`.toLocaleLowerCase().includes(q)||`${p.lastName} ${p.firstName}`.toLocaleLowerCase().includes(q));}
 export function paginateParticipants(people:ParticipantIdentity[],page:number,size=20){const totalPages=Math.ceil(people.length/size);const current=Math.max(0,Math.min(page,Math.max(0,totalPages-1)));return {content:people.slice(current*size,(current+1)*size),page:current,totalPages};}

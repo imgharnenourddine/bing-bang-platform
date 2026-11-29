@@ -21,6 +21,8 @@ public class RealtimeEvents {
     @Transactional(propagation = Propagation.MANDATORY)
     public void event(RealtimePayload.EventState payload) { submit(Target.EVENT, null, EventType.EVENT_STATE_UPDATED, payload); }
     @Transactional(propagation = Propagation.MANDATORY)
+    public void participantsReset() { submit(Target.ADMIN, null, EventType.PARTICIPANTS_RESET, new RealtimePayload.ParticipantsReset(0)); }
+    @Transactional(propagation = Propagation.MANDATORY)
     public void participantRegistered(RealtimePayload.ParticipantRegistered payload) { submit(Target.ADMIN, null, EventType.PARTICIPANT_REGISTERED, payload); }
     @Transactional(propagation = Propagation.MANDATORY)
     public void draw(EventType type, RealtimePayload.DrawState payload) {
@@ -78,7 +80,7 @@ public class RealtimeEvents {
     }
     @Transactional(propagation = Propagation.MANDATORY)
     public void quizLifecycle(EventType type, RealtimePayload.QuizLifecycle payload) {
-        require(type, EnumSet.of(EventType.QUIZ_OPENED, EventType.QUESTION_OPENED, EventType.QUESTION_CLOSED, EventType.QUIZ_FINISHED));
+        require(type, EnumSet.of(EventType.QUIZ_OPENED, EventType.QUESTION_OPENED, EventType.QUESTION_CLOSED, EventType.QUIZ_PAUSED, EventType.QUIZ_RESUMED, EventType.QUIZ_RESET, EventType.QUIZ_FINISHED));
         submit(Target.QUIZ, null, type, payload);
     }
     @Transactional(propagation = Propagation.MANDATORY)

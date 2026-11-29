@@ -27,7 +27,7 @@ class PostgresQuizRepositoryTest {
         try (var connection = DriverManager.getConnection(url, user, password); var statement = connection.createStatement()) {
             statement.execute("CREATE SCHEMA " + SCHEMA);
             statement.execute("SET search_path TO " + SCHEMA);
-            for (String file : new String[]{"V4__participants.sql", "V7__quiz_foundation.sql"}) statement.execute(Files.readString(Path.of("../database/migrations/" + file)));
+            for (String file : new String[]{"V4__participants.sql", "V7__quiz_foundation.sql", "V8__quiz_question_timing.sql", "V9__quiz_pause_and_attempt_history.sql","V10__quiz_interrupted_attempts.sql"}) statement.execute(Files.readString(Path.of("../database/migrations/" + file)));
         }
         registry.add("spring.datasource.url", () -> url + (url.contains("?") ? "&" : "?") + "currentSchema=" + SCHEMA);
         registry.add("spring.datasource.username", () -> user); registry.add("spring.datasource.password", () -> password);

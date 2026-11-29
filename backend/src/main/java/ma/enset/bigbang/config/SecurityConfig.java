@@ -47,8 +47,9 @@ public class SecurityConfig {
         return new CompositeSessionAuthenticationStrategy(List.of(new ChangeSessionIdAuthenticationStrategy(), new CsrfAuthenticationStrategy(csrf)));
     }
     @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository contexts,
-            CsrfTokenRepository csrf, ObjectMapper mapper) throws Exception {
-        http.securityContext(c -> c.securityContextRepository(contexts))
+            CsrfTokenRepository csrf, ObjectMapper mapper, ma.enset.bigbang.participant.ParticipantRepository participants) throws Exception {
+        http.addFilterAfter(new ParticipantSessionFilter(participants), org.springframework.security.web.context.SecurityContextHolderFilter.class)
+            .securityContext(c -> c.securityContextRepository(contexts))
             .csrf(c -> c.csrfTokenRepository(csrf))
             .formLogin(c -> c.disable()).httpBasic(c -> c.disable()).logout(c -> c.disable())
             .exceptionHandling(e -> e

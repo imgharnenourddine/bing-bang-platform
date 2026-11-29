@@ -23,5 +23,7 @@ public class QuizAdminController {
     @PutMapping("/questions/{questionId}") public QuizAdminDtos.Question updateQuestion(@PathVariable UUID questionId,@Valid @RequestBody QuizAdminDtos.QuestionInput input){return service.updateQuestion(questionId,input);}
     @DeleteMapping("/questions/{questionId}") public ResponseEntity<Void> delete(@PathVariable UUID questionId,@RequestParam long expectedVersion){if(expectedVersion<0)throw new QuizAdminException(HttpStatus.BAD_REQUEST,"INVALID_VERSION","Version must be non-negative.");service.deleteQuestion(questionId,expectedVersion);return ResponseEntity.noContent().build();}
     @PutMapping("/questions/order") public ResponseEntity<Void> reorder(@Valid @RequestBody QuizAdminDtos.Reorder input){service.reorder(input);return ResponseEntity.noContent().build();}
+    @PutMapping("/questions/bulk-settings") public ResponseEntity<Void> bulkSettings(@Valid @RequestBody QuizAdminDtos.BulkSettings input){service.bulkSettings(input);return ResponseEntity.noContent().build();}
+    @PutMapping("/questions/import") public ResponseEntity<Void> importQuestions(@Valid @RequestBody QuizAdminDtos.ImportQuestions input){service.importQuestions(input);return ResponseEntity.noContent().build();}
     @GetMapping("/readiness") public QuizAdminDtos.Readiness readiness(){return service.readiness();}
 }

@@ -120,10 +120,14 @@ Invalid requests return 400, unauthenticated access 401, forbidden role or CSRF 
 ADMIN POST `/api/admin/quiz/start` and `/questions/open` accept `expectedVersion`; `/questions/close`, `/questions/next` and `/finish` additionally require `expectedQuestionId`. GET `/api/admin/quiz/status` returns administrator lifecycle state. GET `/api/quiz/status` is PARTICIPANT-only and omits correct options and future questions. All mutation endpoints require CSRF. Full request, timing and legacy migration details are in [QUIZ_LIFECYCLE.md](QUIZ_LIFECYCLE.md). Participant answer submission, recovery and closed-question feedback are implemented; see [QUIZ_ANSWER_AND_SCORING.md](QUIZ_ANSWER_AND_SCORING.md).
 
 
-F06.5: `GET /api/admin/quiz/leaderboard` requires ADMIN; `GET /api/quiz/me/results` requires PARTICIPANT and exposes only its authenticated principal’s result. Both return 409 `QUIZ_RESULTS_NOT_AVAILABLE` before completion. Details and examples: [QUIZ_RESULTS_AND_LEADERBOARD.md](QUIZ_RESULTS_AND_LEADERBOARD.md).
+F06.5: `GET /api/admin/quiz/leaderboard` requires ADMIN; `GET /api/quiz/me/results` requires PARTICIPANT and exposes only its authenticated principal’s result. The administrator leaderboard is available after the quiz starts and returns 409 `QUIZ_NOT_STARTED` in DRAFT; participant personal results return 409 `QUIZ_RESULTS_NOT_AVAILABLE` before completion. Details and examples: [QUIZ_RESULTS_AND_LEADERBOARD.md](QUIZ_RESULTS_AND_LEADERBOARD.md).
 
 
 Participant `GET /api/quiz/status` includes `quizId` and persisted `lifecycleVersion` for REST/STOMP reconciliation. See [QUIZ_REALTIME_SYNCHRONIZATION.md](QUIZ_REALTIME_SYNCHRONIZATION.md).
 
 
 A07 uses the existing `/api/admin/quiz` configuration, question, readiness, lifecycle and statistics contracts. Lifecycle mutations include expected version and current question where required; no new endpoint is introduced.
+
+### Administrator participant reset
+
+`POST /api/admin/participants/reset` is ADMIN-only and CSRF-protected. It requires `{"expectedCount": 7, "confirmation": "RESET PARTICIPANTS"}` using a freshly read participant count. This is a destructive administrative operation: it deletes all participants, registration mappings, participant quiz answers, draws and prize awards, invalidates participant sessions, and transactionally restarts the participant number sequence at 1. It does not restore prize stock, change wheel progression, remove quiz definitions, or delete administrator accounts. It rejects a stale count, an active draw, or a started/paused quiz. Registration and quiz lifecycle locks serialize concurrent changes, and authenticated HTTP/STOMP access revalidates participant existence. An after-commit administrator invalidation and draw-state invalidation trigger REST reconciliation. The frontend requires explicit typed confirmation and does not automatically retry an uncertain mutation.

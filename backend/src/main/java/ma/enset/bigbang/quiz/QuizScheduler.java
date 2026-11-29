@@ -16,7 +16,7 @@ public class QuizScheduler {
  private record Candidate(UUID sessionId,UUID questionId) { }
  @Scheduled(fixedDelayString="${app.quiz.expiry-poll-ms:1000}", initialDelayString="${app.quiz.expiry-initial-delay-ms:0}")
  public void closeExpired(){
-  try {var candidates=jdbc.query("SELECT id,current_question_id FROM quiz_sessions WHERE status='QUESTION_ACTIVE' AND question_deadline <= ?",(rs,i)->new Candidate(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class)),java.sql.Timestamp.from(clock.instant()));
+  try {var candidates=jdbc.query("SELECT id,current_question_id FROM quiz_sessions WHERE archived_at IS NULL AND ((status='QUESTION_ACTIVE' AND paused_at IS NULL AND question_deadline <= ?) OR status='QUESTION_CLOSED')",(rs,i)->new Candidate(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class)),java.sql.Timestamp.from(clock.instant()));
    for(var candidate:candidates){try{service.closeExpired(candidate.sessionId(),candidate.questionId());}catch(RuntimeException ex){LOG.warn("Quiz expiry reconciliation failed; it will be retried.");}}
   } catch(RuntimeException ex){LOG.warn("Quiz expiry reconciliation unavailable; it will be retried.");}
  }
