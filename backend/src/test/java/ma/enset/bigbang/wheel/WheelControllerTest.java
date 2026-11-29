@@ -18,6 +18,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(WheelController.class) @Import(SecurityConfig.class)
 class WheelControllerTest {
+    @org.springframework.boot.test.mock.mockito.MockBean ma.enset.bigbang.participant.ParticipantRepository participantRepository;
+    @org.junit.jupiter.api.BeforeEach void validParticipants(){org.mockito.Mockito.when(participantRepository.existsById(org.mockito.ArgumentMatchers.any())).thenReturn(true);}
+
  @Autowired MockMvc mvc; @MockBean WheelService service; @MockBean AdministratorRepository admins;
  private UsernamePasswordAuthenticationToken user(Role role,UUID id) { var p=new SessionPrincipal(id,"test",role,true,null);return UsernamePasswordAuthenticationToken.authenticated(p,null,p.getAuthorities()); }
  @Test void spinRequiresAdminCsrfAndRejectsClientWinner() throws Exception {

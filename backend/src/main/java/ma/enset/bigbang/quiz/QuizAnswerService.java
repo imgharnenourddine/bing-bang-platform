@@ -23,8 +23,8 @@ public class QuizAnswerService {
  @org.springframework.beans.factory.annotation.Autowired(required=false) void setRealtime(ma.enset.bigbang.notification.RealtimeEvents realtime){this.realtime=realtime;}
  public record Submission(QuizAnswerDtos.Acknowledgment answer,boolean created) { }
  private QuizAdminException error(HttpStatus status,String code,String message){return new QuizAdminException(status,code,message);}
- private QuizSession session(){var all=sessions.findAll();if(all.isEmpty())throw error(HttpStatus.NOT_FOUND,"QUIZ_NOT_FOUND","Quiz not found.");if(all.size()!=1)throw error(HttpStatus.CONFLICT,"AMBIGUOUS_QUIZ","Quiz state unavailable.");return all.getFirst();}
- private QuizSession shared(){var s=sessions.findByIdForAnswer(session().getId()).orElseThrow(()->error(HttpStatus.NOT_FOUND,"QUIZ_NOT_FOUND","Quiz not found."));em.refresh(s,LockModeType.PESSIMISTIC_READ);return s;}
+ private QuizSession session(){var all=sessions.findAll().stream().filter(item->item.getArchivedAt()==null).toList();if(all.isEmpty())throw error(HttpStatus.NOT_FOUND,"QUIZ_NOT_FOUND","Quiz not found.");if(all.size()!=1)throw error(HttpStatus.CONFLICT,"AMBIGUOUS_QUIZ","Quiz state unavailable.");return all.getFirst();}
+ private QuizSession shared(){var id=session().getId();em.clear();var s=sessions.findByIdForAnswer(id).orElseThrow(()->error(HttpStatus.NOT_FOUND,"QUIZ_NOT_FOUND","Quiz not found."));em.refresh(s,LockModeType.PESSIMISTIC_READ);if(s.getArchivedAt()!=null)throw error(HttpStatus.CONFLICT,"STALE_QUIZ_STATE","Quiz state changed; reload and try again.");return s;}
  private QuizAnswerDtos.Acknowledgment ack(UUID question,UUID option,Instant time){return new QuizAnswerDtos.Acknowledgment(question,option,"ACCEPTED",time);}
  private List<QuizAnswerDtos.Acknowledgment> existing(UUID session,UUID question,UUID participant){return jdbc.query("SELECT a.selected_option_id,a.submitted_at FROM quiz_answers a JOIN quiz_questions q ON q.id=a.question_id WHERE q.quiz_session_id=? AND a.question_id=? AND a.participant_id=?",(rs,i)->ack(question,rs.getObject(1,UUID.class),rs.getTimestamp(2).toInstant()),session,question,participant);}
  private Submission recover(QuizAnswerDtos.Acknowledgment old,UUID option){if(!old.selectedOptionId().equals(option))throw error(HttpStatus.CONFLICT,"ANSWER_ALREADY_SUBMITTED","An answer has already been accepted for this question.");return new Submission(old,false);}
@@ -32,7 +32,7 @@ public class QuizAnswerService {
   if(participant==null)throw error(HttpStatus.UNAUTHORIZED,"AUTHENTICATION_REQUIRED","Participant authentication required.");
   if(input==null||input.questionId()==null||input.optionId()==null)throw error(HttpStatus.BAD_REQUEST,"INVALID_ANSWER","Question and option are required.");
   var q=shared();var prior=existing(q.getId(),input.questionId(),participant);if(!prior.isEmpty())return recover(prior.getFirst(),input.optionId());
-  if(q.getStatus()!=QuizStatus.QUESTION_ACTIVE||q.getCurrentQuestion()==null)throw error(HttpStatus.CONFLICT,"QUESTION_NOT_ACTIVE","No question is accepting answers.");
+  if(q.getArchivedAt()!=null||q.getPausedAt()!=null||q.getStatus()!=QuizStatus.QUESTION_ACTIVE||q.getCurrentQuestion()==null)throw error(HttpStatus.CONFLICT,"QUESTION_NOT_ACTIVE","No question is accepting answers.");
   if(!q.getCurrentQuestion().getId().equals(input.questionId()))throw error(HttpStatus.CONFLICT,"QUESTION_MISMATCH","This question is not currently active.");
   Instant acceptedAt=clock.instant();if(!acceptedAt.isBefore(q.getQuestionDeadline()))throw error(HttpStatus.CONFLICT,"QUESTION_DEADLINE_EXPIRED","The answer deadline has passed.");
   var option=options.findByIdAndQuestionId(input.optionId(),input.questionId()).orElseThrow(()->error(HttpStatus.BAD_REQUEST,"INVALID_ANSWER_OPTION","Invalid answer option."));

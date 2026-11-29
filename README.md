@@ -381,3 +381,7 @@ F06.6 adds committed Quiz lifecycle and administrator-only invalidation events. 
 
 
 A07 is available at `/admin/quiz` for administrators. Configure the single quiz, maintain draft questions, check readiness and control the server-timed lifecycle. It uses shared STOMP invalidations and REST reconciliation; A08 results navigation remains unavailable. See [Quiz integration](docs/QUIZ_INTEGRATION.md). Live backend and browser integration still need verification.
+
+### Registration QR presentation
+
+Administrators can open **Registration QR** in the sidebar (`/admin/registration-qr`) to display the event artwork and a QR code for the registration page. The code is generated locally from the current browser origin; it does not send the URL to a QR service. Open the page through the same HTTPS address participants can reach. A `localhost` or loopback address points to each scanning device itself and cannot be used by other phones. Test the displayed code on a phone and the event network before presenting it.

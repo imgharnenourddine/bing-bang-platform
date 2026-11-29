@@ -14,6 +14,9 @@ public class QuizLifecycleController {
  @PostMapping("/api/admin/quiz/questions/close") public QuizLifecycleDtos.AdminState close(@Valid @RequestBody QuizLifecycleDtos.QuestionRequest input){return service.closeCurrent(input.expectedQuestionId(),input.expectedVersion());}
  @PostMapping("/api/admin/quiz/questions/next") public QuizLifecycleDtos.AdminState next(@Valid @RequestBody QuizLifecycleDtos.QuestionRequest input){return service.openNext(input.expectedQuestionId(),input.expectedVersion());}
  @PostMapping("/api/admin/quiz/finish") public QuizLifecycleDtos.AdminState finish(@Valid @RequestBody QuizLifecycleDtos.QuestionRequest input){return service.finish(input.expectedQuestionId(),input.expectedVersion());}
+ @PostMapping("/api/admin/quiz/pause") public QuizLifecycleDtos.AdminState pause(@Valid @RequestBody QuizLifecycleDtos.VersionRequest input){return service.pause(input.expectedVersion());}
+ @PostMapping("/api/admin/quiz/resume") public QuizLifecycleDtos.AdminState resume(@Valid @RequestBody QuizLifecycleDtos.VersionRequest input){return service.resume(input.expectedVersion());}
+ @PostMapping("/api/admin/quiz/reset") public QuizLifecycleDtos.AdminState reset(@Valid @RequestBody QuizLifecycleDtos.VersionRequest input){return service.reset(input.expectedVersion());}
  @GetMapping("/api/admin/quiz/status") public QuizLifecycleDtos.AdminState adminStatus(){return service.status();}
  @GetMapping("/api/quiz/status") public QuizLifecycleDtos.ParticipantState participantStatus(@AuthenticationPrincipal SessionPrincipal principal){return service.participant(principal.id());}
 }

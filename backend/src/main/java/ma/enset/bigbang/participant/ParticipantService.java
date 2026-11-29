@@ -27,6 +27,7 @@ public class ParticipantService {
 
     @Transactional
     public Registration register(String sessionId, RegistrationRequest request) {
+        jdbc.queryForList("SELECT pg_advisory_xact_lock_shared(?)", ParticipantResetService.REGISTRATION_RESET_LOCK);
         String digest = digest(sessionId);
         // The lock and mapping are shared by all application instances. They bind retries to
         // the pre-authentication session even while the session ID is being rotated.

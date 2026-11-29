@@ -25,6 +25,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = AuthController.class)
 @Import(SecurityConfig.class)
 class SecurityConfigTest {
+    @org.springframework.boot.test.mock.mockito.MockBean ma.enset.bigbang.participant.ParticipantRepository participantRepository;
+    @org.junit.jupiter.api.BeforeEach void validParticipants(){org.mockito.Mockito.when(participantRepository.existsById(org.mockito.ArgumentMatchers.any())).thenReturn(true);}
+
     @Autowired MockMvc mvc;
     @Autowired PasswordEncoder encoder;
     @MockBean AdministratorRepository repository;
@@ -76,6 +79,11 @@ class SecurityConfigTest {
     }
     @Test void participantCannotAccessAdmin() throws Exception {
         mvc.perform(get("/api/admin/test").with(user("participant").roles("PARTICIPANT"))).andExpect(status().isForbidden());
+    }
+    @Test void deletedParticipantSessionIsRejected() throws Exception {
+        var id=UUID.randomUUID();var principal=new SessionPrincipal(id,id.toString(),Role.PARTICIPANT,true,null);
+        when(participantRepository.existsById(id)).thenReturn(false);
+        mvc.perform(get("/api/auth/me").with(user(principal))).andExpect(status().isUnauthorized());
     }
     @Test void unknownRouteIsDenied() throws Exception {
         mvc.perform(get("/api/unknown")).andExpect(status().isUnauthorized());

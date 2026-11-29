@@ -1,0 +1,11 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { fileURLToPath, URL } from 'node:url';
+import { Buffer } from 'node:buffer';
+const bundle=await build({entryPoints:[fileURLToPath(new URL('../src/features/quiz/quizCsv.ts',import.meta.url))],bundle:true,write:false,platform:'node',format:'esm'});
+const {exportQuizCsv,importQuizCsv}=await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
+const question={text:'Hello, "world"\nمرحبا',durationSeconds:30,points:100,options:[{text:'First',correct:false,position:1},{text:'Second, choice',correct:true,position:2}]};
+test('CSV round trip preserves Unicode, commas, quotes, line breaks and correct option',()=>{const rows=importQuizCsv(exportQuizCsv([question]));assert.equal(rows.length,1);assert.equal(rows[0].text,question.text);assert.equal(rows[0].options[1].text,'Second, choice');assert.equal(rows[0].options[1].correct,true);assert.equal(rows[0].durationSeconds,30);});
+test('rejects malformed input, invalid correct choices and spreadsheet formulas',()=>{const header='question,duration_seconds,points,correct_option,option_1,option_2\n';assert.throws(()=>importQuizCsv(header+'Q,30,100,3,A,B'));assert.throws(()=>importQuizCsv(header+'"unfinished,30,100,1,A,B'));assert.throws(()=>importQuizCsv(header+'=1+1,30,100,1,A,B'));assert.throws(()=>exportQuizCsv([{...question,text:'=1+1'}]));});
+test('accepts empty timing fields as backend defaults',()=>{const rows=importQuizCsv('question,duration_seconds,points,correct_option,option_1,option_2\nQuestion,,,1,Yes,No');assert.equal(rows[0].durationSeconds,null);assert.equal(rows[0].points,null);});

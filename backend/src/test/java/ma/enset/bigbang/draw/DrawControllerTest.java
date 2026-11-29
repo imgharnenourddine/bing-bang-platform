@@ -20,6 +20,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(DrawController.class)
 @Import(SecurityConfig.class)
 class DrawControllerTest {
+    @org.springframework.boot.test.mock.mockito.MockBean ma.enset.bigbang.participant.ParticipantRepository participantRepository;
+    @org.junit.jupiter.api.BeforeEach void validParticipants(){org.mockito.Mockito.when(participantRepository.existsById(org.mockito.ArgumentMatchers.any())).thenReturn(true);}
+
     @Autowired MockMvc mvc;
     @MockBean DrawService draws;
     @MockBean AdministratorRepository administrators;

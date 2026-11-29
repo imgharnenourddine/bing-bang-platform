@@ -108,7 +108,7 @@ All payloads are JSON. Existing API validation uses RFC 9457 problem details (`d
 | Start/open/close/advance/finish quiz and retrieve admin results | `/api/admin/quiz/**`, ADMIN |
 | Retrieve current quiz and active question | `/api/quiz/**`, authenticated as appropriate |
 | Submit an answer; read own score | `/api/participants/me/quiz/**`, PARTICIPANT |
-| Retrieve final results and leaderboard | `/api/admin/quiz/leaderboard` (ADMIN); `/api/quiz/me/results` (PARTICIPANT, own result only) |
+| Retrieve live/final admin leaderboard and final personal results | `/api/admin/quiz/leaderboard` (ADMIN); `/api/quiz/me/results` (PARTICIPANT, own result only) |
 
 The administrative preparation endpoints are defined in API_CONTRACT.md; lifecycle endpoints and participant-safe status are described in QUIZ_LIFECYCLE.md; answer endpoints remain proposals. There are no mock Quiz endpoints; F06.2 defines administrator preparation request DTOs. `/quiz`, `/quiz/results`, `/admin/quiz`, `/admin/quiz/results` are proposed frontend routes; none are registered. The existing `BrowserRouter` is in `frontend/src/main.tsx`; coordinate route integration and visual approval before adding screens.
 
@@ -204,3 +204,15 @@ F06.6 uses after-commit lifecycle and administrator-only invalidations. Reconcil
 
 
 A07 `/admin/quiz` reuses the shared administrator layout and ADMIN route guard. In DRAFT it supports quiz title, questions, ordering and readiness. Live mode uses server deadlines, versioned lifecycle actions, administrator answer counts and debounced STOMP/REST reconciliation. View Results is disabled until A08 is implemented. The single event quiz and participant-only personal results remain unchanged. Run `cd frontend && npm run lint && npm run typecheck && npm run test:shared && node --test tests/admin-quiz.test.mjs && npm run build`; verify live behavior with an authenticated administrator and disposable backend data.
+
+## A08, P05 and P06 frontend implementation
+
+The ADMIN-only leaderboard is available at `/admin/quiz/results` after quiz start and updates as answers arrive. It reads the protected leaderboard endpoint, preserves server-assigned ranks during filtering and pagination, and links back to Quiz management. Participant-only `/quiz` and `/quiz/results` use the shared session, REST client and authenticated STOMP service. The live screen restores the current answer and server deadline through REST, refreshes after reconnect and handles uncertain submissions by reconciling before another attempt. The personal results screen exposes no rank or other participant data. Because participant status does not reveal the closed question ID on a fresh load and personal results do not include a question list, historical question review is not presented; feedback is requested only when the current screen has previously seen that question. Browser and live PostgreSQL/HTTP/STOMP validation remain necessary.
+
+## Quiz bulk settings and CSV
+
+Administrators may update duration and/or points for all questions only while the quiz is DRAFT. `PUT /api/admin/quiz/questions/bulk-settings` accepts `durationSeconds`, `points` (either may be null, but not both), and `expectedVersion`. The transaction takes the quiz lock, verifies the version and emits the usual after-commit configuration invalidation.
+
+The admin page can export the current quiz as UTF-8 CSV, including correct answers; treat the file as sensitive before the quiz. The first row is `question,duration_seconds,points,correct_option,option_1,option_2,...,option_10`. At least the first two option columns are required; additional consecutive option columns may be included up to ten. `correct_option` is the 1-based option number. Empty duration or points use the standard 30-second/100-point defaults. CSV quoting supports commas, quotes, Unicode and line breaks. Text starting with spreadsheet formula characters is rejected. Files are limited to 1 MB and 500 questions.
+
+Import replaces the current DRAFT questions only after confirmation. The browser parses and validates the complete file, then sends the rows and current version to `PUT /api/admin/quiz/questions/import`. The server validates every question and all options before deleting anything, then replaces questions in a single locked transaction. Invalid input, stale version or a non-DRAFT state leaves the existing questions intact. Correct answers and Quiz preparation APIs remain ADMIN-only. Reset is separate: after the quiz starts, Reset Quiz creates a new DRAFT and preserves the completed or interrupted attempt and answers.

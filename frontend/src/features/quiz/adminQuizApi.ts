@@ -1,10 +1,11 @@
 import { api } from '../../services/api';
+import type { CsvQuestion } from './quizCsv';
 export type Status='DRAFT'|'OPEN'|'QUESTION_ACTIVE'|'QUESTION_CLOSED'|'FINISHED';
 export interface Quiz {id:string;title:string;status:Status;version:number;questionCount:number}
 export interface Option {id:string;text:string;position:number;correct:boolean}
 export interface Question {id:string;text:string;position:number;durationSeconds:number;points:number;options:Option[];quizVersion:number}
 export interface Readiness {ready:boolean;questionCount:number;issues:string[]}
-export interface State {quizId:string;status:Status;currentQuestionId:string|null;currentQuestionPosition:number|null;totalQuestions:number;questionDeadline:string|null;serverTime:string;allowedActions:string[];lifecycleVersion:number}
+export interface State {quizId:string;status:Status;currentQuestionId:string|null;currentQuestionPosition:number|null;totalQuestions:number;questionDeadline:string|null;serverTime:string;allowedActions:string[];lifecycleVersion:number;pausedAt:string|null}
 export interface Statistics {questionId:string;submittedAnswers:number;registeredParticipants:number}
 export interface QuestionInput {text:string;durationSeconds:number|null;points:number|null;options:{text:string;correct:boolean}[];expectedVersion:number}
 export const quizApi={
@@ -18,8 +19,10 @@ export const quizApi={
  add:async(input:QuestionInput)=>{await api.post('/admin/quiz/questions',input);},
  update:async(id:string,input:QuestionInput)=>{await api.put(`/admin/quiz/questions/${id}`,input);},
  remove:async(id:string,expectedVersion:number)=>{await api.delete(`/admin/quiz/questions/${id}`,{params:{expectedVersion}});},
+ bulkSettings:async(durationSeconds:number|null,points:number|null,expectedVersion:number)=>{await api.put('/admin/quiz/questions/bulk-settings',{durationSeconds,points,expectedVersion});},
+ importQuestions:async(questions:CsvQuestion[],expectedVersion:number)=>{await api.put('/admin/quiz/questions/import',{questions,expectedVersion});},
  reorder:async(questionIds:string[],expectedVersion:number)=>{await api.put('/admin/quiz/questions/order',{questionIds,expectedVersion});},
- transition:async(action:'start'|'open'|'close'|'next'|'finish',state:State)=>{const path=action==='start'||action==='finish'?`/admin/quiz/${action}`:`/admin/quiz/questions/${action}`;const body=action==='start'||action==='open'?{expectedVersion:state.lifecycleVersion}:{expectedQuestionId:state.currentQuestionId,expectedVersion:state.lifecycleVersion};await api.post(path,body);},
+ transition:async(action:'start'|'open'|'close'|'next'|'finish'|'pause'|'resume'|'reset',state:State)=>{const path=['start','finish','pause','resume','reset'].includes(action)?`/admin/quiz/${action}`:`/admin/quiz/questions/${action}`;const body=['start','open','pause','resume','reset'].includes(action)?{expectedVersion:state.lifecycleVersion}:{expectedQuestionId:state.currentQuestionId,expectedVersion:state.lifecycleVersion};await api.post(path,body);},
 };
 export function validateQuestion(text:string,options:string[],correct:number,duration:string,points:string):string {
  if(!text.trim()||text.trim().length>2000)return 'Enter a question of at most 2,000 characters.';

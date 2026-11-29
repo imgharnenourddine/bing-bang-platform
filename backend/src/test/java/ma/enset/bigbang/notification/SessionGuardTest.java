@@ -22,7 +22,9 @@ class SessionGuardTest {
         var session = new MapSession();
         session.setAttribute("SPRING_SECURITY_CONTEXT", new SecurityContextImpl(httpAuth));
         when(repository.findById("test-session")).thenReturn(session, session, null);
-        var guard = new SessionGuard(repository);
+        var participants=mock(ma.enset.bigbang.participant.ParticipantRepository.class);
+        when(participants.existsById(any())).thenReturn(true);
+        var guard = new SessionGuard(repository, participants);
         var wsAuth = UsernamePasswordAuthenticationToken.authenticated(new RealtimeIdentity(Role.PARTICIPANT, id), null, user.getAuthorities());
         var other = UsernamePasswordAuthenticationToken.authenticated(new RealtimeIdentity(Role.PARTICIPANT, UUID.randomUUID()), null, user.getAuthorities());
         assertTrue(guard.valid("test-session", wsAuth));
@@ -30,9 +32,21 @@ class SessionGuardTest {
         assertFalse(guard.valid("test-session", wsAuth));
     }
     @SuppressWarnings("unchecked")
+    @Test void rejectsSessionAfterParticipantIsDeleted() {
+        SessionRepository<Session> repository=mock(SessionRepository.class);
+        var participants=mock(ma.enset.bigbang.participant.ParticipantRepository.class);
+        UUID id=UUID.randomUUID();var user=new SessionPrincipal(id,id.toString(),Role.PARTICIPANT,true,null);
+        var session=new MapSession();session.setAttribute("SPRING_SECURITY_CONTEXT",new SecurityContextImpl(UsernamePasswordAuthenticationToken.authenticated(user,null,user.getAuthorities())));
+        when(repository.findById("s")).thenReturn(session);when(participants.existsById(id)).thenReturn(false);
+        var auth=UsernamePasswordAuthenticationToken.authenticated(new RealtimeIdentity(Role.PARTICIPANT,id),null,user.getAuthorities());
+        assertFalse(new SessionGuard(repository,participants).valid("s",auth));
+    }
+    @SuppressWarnings("unchecked")
     @Test void rejectsHandshakeWhenSessionDoesNotExist() throws Exception {
         SessionRepository<Session> repository = mock(SessionRepository.class);
-        var guard = new SessionGuard(repository);
+        var participants=mock(ma.enset.bigbang.participant.ParticipantRepository.class);
+        when(participants.existsById(any())).thenReturn(true);
+        var guard = new SessionGuard(repository, participants);
         var handler = mock(org.springframework.web.socket.WebSocketHandler.class);
         var socket = mock(org.springframework.web.socket.WebSocketSession.class);
         when(socket.getAttributes()).thenReturn(java.util.Map.of());

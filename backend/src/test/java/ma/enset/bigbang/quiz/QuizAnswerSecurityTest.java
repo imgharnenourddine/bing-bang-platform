@@ -22,6 +22,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers=QuizAnswerController.class)
 @Import(SecurityConfig.class)
 class QuizAnswerSecurityTest {
+    @org.springframework.boot.test.mock.mockito.MockBean ma.enset.bigbang.participant.ParticipantRepository participantRepository;
+    @org.junit.jupiter.api.BeforeEach void validParticipants(){org.mockito.Mockito.when(participantRepository.existsById(org.mockito.ArgumentMatchers.any())).thenReturn(true);}
+
  @Autowired MockMvc mvc;@MockBean QuizAnswerService service;@MockBean AdministratorRepository administrators;
  @Test void participantSubmissionRequiresCsrfAndNeverReturnsScore() throws Exception {
   var pid=UUID.randomUUID();var q=UUID.randomUUID();var o=UUID.randomUUID();var principal=new SessionPrincipal(pid,"p",Role.PARTICIPANT,true,null);String body="{\"questionId\":\""+q+"\",\"optionId\":\""+o+"\"}";

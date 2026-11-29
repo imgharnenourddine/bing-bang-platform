@@ -22,6 +22,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers=QuizResultsController.class)
 @Import(SecurityConfig.class)
 class QuizResultsSecurityTest {
+    @org.springframework.boot.test.mock.mockito.MockBean ma.enset.bigbang.participant.ParticipantRepository participantRepository;
+    @org.junit.jupiter.api.BeforeEach void validParticipants(){org.mockito.Mockito.when(participantRepository.existsById(org.mockito.ArgumentMatchers.any())).thenReturn(true);}
+
  @Autowired MockMvc mvc; @MockBean QuizResultsService results; @MockBean AdministratorRepository administrators;
  @Test void participantIsRestrictedToOwnResult() throws Exception {
   UUID id=UUID.randomUUID(); var principal=new SessionPrincipal(id,"participant",Role.PARTICIPANT,true,null);
@@ -29,6 +32,7 @@ class QuizResultsSecurityTest {
   mvc.perform(get("/api/quiz/me/results").with(user(principal)).param("participantId",UUID.randomUUID().toString())).andExpect(status().isOk()).andExpect(jsonPath("$.rank").doesNotExist()).andExpect(jsonPath("$.leaderboard").doesNotExist()).andExpect(jsonPath("$.highestScore").doesNotExist());
   verify(results).personal(id);
   mvc.perform(get("/api/admin/quiz/leaderboard").with(user(principal))).andExpect(status().isForbidden());
+  mvc.perform(get("/api/admin/quiz/leaderboard").with(user("admin").roles("ADMIN"))).andExpect(status().isOk());
   mvc.perform(get("/api/admin/quiz/leaderboard")).andExpect(status().isUnauthorized());
   mvc.perform(get("/api/quiz/me/results").with(user("admin").roles("ADMIN"))).andExpect(status().isForbidden());
  }

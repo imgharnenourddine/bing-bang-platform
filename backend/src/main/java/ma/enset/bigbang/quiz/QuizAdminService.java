@@ -20,10 +20,10 @@ public class QuizAdminService {
     @org.springframework.beans.factory.annotation.Autowired(required=false) void setRealtime(ma.enset.bigbang.notification.RealtimeEvents realtime){this.realtime=realtime;}
     private void emit(QuizSession q){if(realtime!=null)realtime.quizAdmin(ma.enset.bigbang.notification.EventType.QUIZ_CONFIGURATION_UPDATED,new ma.enset.bigbang.notification.RealtimePayload.QuizInvalidation(q.getId(),null,q.getVersion()));}
     private QuizAdminException error(HttpStatus s,String code,String msg){return new QuizAdminException(s,code,msg);}
-    private QuizSession onlySession(){var all=sessions.findAll();if(all.isEmpty())throw error(HttpStatus.NOT_FOUND,"QUIZ_NOT_FOUND","Quiz has not been created.");if(all.size()!=1)throw error(HttpStatus.CONFLICT,"AMBIGUOUS_QUIZ","Multiple quiz sessions require administrative reconciliation.");return all.get(0);}
-    private QuizSession locked(Long version){var q=sessions.findByIdForUpdate(onlySession().getId()).orElseThrow(()->error(HttpStatus.NOT_FOUND,"QUIZ_NOT_FOUND","Quiz not found."));
+    private QuizSession onlySession(){var all=sessions.findAll().stream().filter(item->item.getArchivedAt()==null).toList();if(all.isEmpty())throw error(HttpStatus.NOT_FOUND,"QUIZ_NOT_FOUND","Quiz has not been created.");if(all.size()!=1)throw error(HttpStatus.CONFLICT,"AMBIGUOUS_QUIZ","Multiple quiz sessions require administrative reconciliation.");return all.get(0);}
+    private QuizSession locked(Long version){var id=onlySession().getId();em.clear();var q=sessions.findByIdForUpdate(id).orElseThrow(()->error(HttpStatus.NOT_FOUND,"QUIZ_NOT_FOUND","Quiz not found."));
         em.refresh(q,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-        if(q.getStatus()!=QuizStatus.DRAFT)throw error(HttpStatus.CONFLICT,"QUIZ_NOT_DRAFT","Quiz preparation is closed.");
+        if(q.getArchivedAt()!=null||q.getStatus()!=QuizStatus.DRAFT)throw error(HttpStatus.CONFLICT,"QUIZ_NOT_DRAFT","Quiz preparation is closed.");
         if(version==null||q.getVersion()!=version)throw error(HttpStatus.CONFLICT,"STALE_QUIZ_VERSION","Quiz was changed; reload before editing.");return q;}
     private void touch(QuizSession q){q.touch(Instant.now());sessions.saveAndFlush(q);emit(q);}
     private QuizAdminDtos.Quiz view(QuizSession q){return new QuizAdminDtos.Quiz(q.getId(),q.getTitle(),q.getStatus(),q.getVersion(),questions.countByQuizSessionId(q.getId()),q.getCreatedAt(),q.getUpdatedAt());}
@@ -54,5 +54,20 @@ public class QuizAdminService {
     private void reposition(QuizSession q,List<UUID> ids){var positions=questions.findByQuizSessionIdOrderByPositionAsc(q.getId());long max=positions.stream().mapToLong(QuizQuestion::getPosition).max().orElse(0);if(max+ids.size()>Integer.MAX_VALUE)throw error(HttpStatus.CONFLICT,"POSITION_OVERFLOW","Question positions cannot be reordered.");
         int i=1;for(UUID id:ids)jdbc.update("UPDATE quiz_questions SET position=? WHERE id=? AND quiz_session_id=?",(int)max+i++,id,q.getId());i=1;for(UUID id:ids)jdbc.update("UPDATE quiz_questions SET position=?,updated_at=? WHERE id=? AND quiz_session_id=?",i++,java.sql.Timestamp.from(Instant.now()),id,q.getId());touch(q);em.clear();}
     @Transactional public void reorder(QuizAdminDtos.Reorder input){var q=locked(input.expectedVersion());var existing=questions.findByQuizSessionIdOrderByPositionAsc(q.getId()).stream().map(QuizQuestion::getId).toList();var ids=input.questionIds();if(ids==null||ids.size()!=existing.size()||ids.stream().anyMatch(Objects::isNull)||new HashSet<>(ids).size()!=ids.size()||!new HashSet<>(ids).equals(new HashSet<>(existing)))throw error(HttpStatus.BAD_REQUEST,"INVALID_ORDER","Provide each question ID exactly once.");reposition(q,ids);}
+    @Transactional public void bulkSettings(QuizAdminDtos.BulkSettings input){
+        if(input==null||(input.durationSeconds()==null&&input.points()==null)||(input.durationSeconds()!=null&&input.durationSeconds()<=0)||(input.points()!=null&&input.points()<=0))throw error(HttpStatus.BAD_REQUEST,"INVALID_BULK_SETTINGS","Provide a positive duration or point value.");
+        var q=locked(input.expectedVersion());
+        jdbc.update("UPDATE quiz_questions SET duration_seconds=COALESCE(?,duration_seconds),points=COALESCE(?,points),updated_at=? WHERE quiz_session_id=?",input.durationSeconds(),input.points(),java.sql.Timestamp.from(Instant.now()),q.getId());touch(q);
+    }
+    @Transactional public void importQuestions(QuizAdminDtos.ImportQuestions input){
+        if(input==null||input.questions()==null||input.questions().isEmpty()||input.questions().size()>500)throw error(HttpStatus.BAD_REQUEST,"INVALID_IMPORT","Import requires 1 to 500 questions.");
+        for(var item:input.questions()){if(item==null)throw error(HttpStatus.BAD_REQUEST,"INVALID_IMPORT","Invalid question.");validQuestion(new QuizAdminDtos.QuestionInput(item.text(),item.durationSeconds(),item.points(),item.options(),input.expectedVersion()));}
+        var q=locked(input.expectedVersion());
+        jdbc.update("DELETE FROM quiz_options WHERE question_id IN (SELECT id FROM quiz_questions WHERE quiz_session_id=?)",q.getId());
+        jdbc.update("DELETE FROM quiz_questions WHERE quiz_session_id=?",q.getId());
+        int position=1;Instant now=Instant.now();
+        for(var item:input.questions()){var question=questions.saveAndFlush(new QuizQuestion(UUID.randomUUID(),q,item.text(),position++,item.durationSeconds()==null?30:item.durationSeconds(),item.points()==null?100:item.points(),now));writeOptions(question,item.options());}
+        touch(q);
+    }
     @Transactional(readOnly=true) public QuizAdminDtos.Readiness readiness(){List<QuizAdminDtos.Question> items;QuizSession q;try{q=onlySession();}catch(QuizAdminException e){if(e.status()==HttpStatus.NOT_FOUND)return new QuizAdminDtos.Readiness(false,0,List.of("Quiz configuration is missing."));throw e;}items=list();var issues=new ArrayList<String>();if(q.getStatus()!=QuizStatus.DRAFT)issues.add("Quiz is not in DRAFT state.");if(items.isEmpty())issues.add("At least one question is required.");int expected=1;for(var item:items){if(item.position()!=expected++)issues.add("Question positions must be contiguous.");if(item.text()==null||item.text().isBlank()||item.durationSeconds()<=0||item.points()<=0)issues.add("A question has invalid text, duration or points.");if(item.options().size()<2||item.options().size()>10||item.options().stream().filter(QuizAdminDtos.Option::correct).count()!=1)issues.add("Each question requires 2–10 options and exactly one correct option.");var optionNames=new HashSet<String>();int optionPosition=1;for(var o:item.options()){if(o.position()!=optionPosition++||o.text()==null||o.text().isBlank()||!optionNames.add(o.text().strip().toLowerCase(Locale.ROOT)))issues.add("Options require unique text and contiguous positions.");}}return new QuizAdminDtos.Readiness(issues.isEmpty(),items.size(),List.copyOf(issues));}
 }

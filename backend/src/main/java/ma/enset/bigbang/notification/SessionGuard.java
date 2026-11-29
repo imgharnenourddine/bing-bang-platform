@@ -24,8 +24,9 @@ import org.springframework.web.socket.server.support.HttpSessionHandshakeInterce
 @Component
 public class SessionGuard implements ChannelInterceptor, WebSocketHandlerDecoratorFactory {
     private final SessionRepository<? extends Session> sessions;
+    private final ma.enset.bigbang.participant.ParticipantRepository participants;
     private final ConcurrentHashMap<String, WebSocketSession> sockets = new ConcurrentHashMap<>();
-    public SessionGuard(SessionRepository<? extends Session> sessions) { this.sessions = sessions; }
+    public SessionGuard(SessionRepository<? extends Session> sessions, ma.enset.bigbang.participant.ParticipantRepository participants) { this.sessions = sessions; this.participants=participants; }
     boolean valid(String httpSessionId, Principal principal) {
         if (httpSessionId == null || !(principal instanceof Authentication wsAuth)
                 || !(wsAuth.getPrincipal() instanceof RealtimeIdentity wsIdentity)) return false;
@@ -35,7 +36,7 @@ public class SessionGuard implements ChannelInterceptor, WebSocketHandlerDecorat
         if (context == null || context.getAuthentication() == null) return false;
         Authentication auth = context.getAuthentication();
         if (!auth.isAuthenticated() || !(auth.getPrincipal() instanceof ma.enset.bigbang.auth.SessionPrincipal user)) return false;
-        return user.isEnabled() && user.id().equals(wsIdentity.id()) && user.role() == wsIdentity.role();
+        return user.isEnabled() && user.id().equals(wsIdentity.id()) && user.role() == wsIdentity.role() && (user.role()!=ma.enset.bigbang.auth.Role.PARTICIPANT || participants.existsById(user.id()));
     }
     @Override public Message<?> preSend(Message<?> message, MessageChannel channel) {
         var headers = SimpMessageHeaderAccessor.wrap(message);

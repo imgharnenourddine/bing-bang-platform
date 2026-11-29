@@ -8,3 +8,7 @@ frontend/dist/
 .idea/
 .vscode/
 .DS_Store
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

@@ -28,6 +28,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
   useEffect(() => { void checkSession(); }, [checkSession]);
+  useEffect(() => {
+    if (state.status !== 'authenticated' || state.identity.role !== 'PARTICIPANT') return;
+    const expired = () => { void checkSession(); };
+    window.addEventListener('session-expired', expired);
+    return () => window.removeEventListener('session-expired', expired);
+  }, [state, checkSession]);
   const register = useCallback(async (firstName: string, lastName: string) => {
     const { identity, created } = await registerParticipant(firstName, lastName);
     // The API interceptor obtains a fresh CSRF token before the next mutation.
